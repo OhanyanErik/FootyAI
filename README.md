@@ -1,70 +1,39 @@
-# Getting Started with Create React App
+# FootyAI
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+React football match centre with a Node backend for ESPN fixtures, weekly news and Gemini analysis.
 
-## Available Scripts
+## Run locally
 
-In the project directory, you can run:
+1. Install Node.js 20 or newer.
+2. Run `npm ci`.
+3. Copy `.env.example` to `.env` and add `GEMINI_API_KEY` from Google AI Studio. Keep `.env` private; Git ignores it.
+4. Run `npm start` and open the local URL printed in the terminal.
 
-### `npm start`
+The local command starts the React development server and a private API bridge on `127.0.0.1`. Fixture scores come from ESPN's all-soccer scoreboard feed. News is collected from ESPN league news feeds, filtered to the current Monday–Sunday week, and cached for 15 minutes. Fixture data is cached for two minutes.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Production build
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Run `npm ci` and `npm run build`. Then start the production server with `npm run start:prod`. It serves the built site and `/api` routes from one origin, reads the host's `PORT`, and binds to `0.0.0.0` in production. Set `NODE_ENV=production`, `GEMINI_API_KEY`, and optionally `GEMINI_MODEL` in the host's secret/environment settings. Never put the Gemini key in React code or a public repository.
 
-### `npm test`
+## Deploy with Render
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+`render.yaml` defines a single Node web service. To deploy it, push this project to a Git repository, create a Render Blueprint from that repository, and add the Gemini API key when Render prompts for the `GEMINI_API_KEY` secret. The service checks `/api/health` after deploy. Do not commit `.env`.
 
-### `npm run build`
+The Blueprint uses Render's free plan, which sleeps after 15 minutes without requests; the first request after sleeping can take about a minute to wake the service. Choose an always-on plan if that delay is not acceptable for your visitors.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Checks
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+- `npm run build` — production frontend build.
+- `node --check server/api.js` — backend syntax check.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Gemini receives only the selected teams, league, match status and score when available. The app does not yet connect team form, injuries, lineups or a betting odds service, so Gemini may say that it lacks enough information to make a reliable prediction. The current `Get started` button opens predictions; user accounts are not implemented.
 
-### `npm run eject`
+## Grounded match analysis
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Google Search grounding is an opt-in server feature. Set `GEMINI_SEARCH_GROUNDING=true` in the private `.env` file or the host environment, then restart the server. Gemini will research the fixture and return source links when available. The default is `false`. Search grounding for Gemini 3.1 Flash-Lite requires a paid Gemini API project. Google lists 5,000 free search requests per month on the paid tier, then 14 US dollars per 1,000 requests. One analysis may trigger multiple search requests, so review billing before enabling it.
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+Repeated successful analyses for the same fixture, score, and language are cached by the backend for 30 minutes. The cache is held in server memory and clears when the server restarts.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Local Ollama fallback
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+`AI_PROVIDER=auto` tries a local Ollama server before Gemini. Install Ollama, download a local model such as `llama3.2:3b` with `ollama pull llama3.2:3b`, start Ollama, and restart FootyAI. Set `AI_PROVIDER=ollama` to use only the local model and skip Gemini API request limits. In auto mode, Gemini remains the fallback if Ollama is unavailable. A hosted Render instance cannot reach Ollama on your personal computer; a no-quota public setup requires Ollama to run on the same machine or network as the backend. Local models can be slower and may give less detailed football analysis than Gemini. Local Ollama does not use Google Search grounding.
